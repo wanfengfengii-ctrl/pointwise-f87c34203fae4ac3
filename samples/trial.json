@@ -1,0 +1,6 @@
+{
+  "class_id": "trial",
+  "sheets": [{"sheet_id": "A", "width": 40}, {"sheet_id": "B", "width": 40}],
+  "trial_draft": {"revision_id": "trial-1", "red": 8, "blue": 12, "temporary": true},
+  "replacement": {"revision_id": "r2", "red": 10, "blue": 15}
+}

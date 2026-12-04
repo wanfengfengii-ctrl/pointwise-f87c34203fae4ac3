@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "kind": "web",
+  "setup": [],
+  "start": ["python3", "-B", "run_workbench.py", "--host", "${POINTWISE_HOST}", "--port", "${POINTWISE_PORT}", "--station-port", "0"],
+  "readiness_path": "/",
+  "verify": ["python3", "-B", "check_project.py"],
+  "demo": ["python3", "-B", "-m", "tests.support"]
+}
