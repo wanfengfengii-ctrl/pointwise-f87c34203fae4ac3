@@ -170,7 +170,10 @@ class Workday:
     def __enter__(self):
         with ExitStack() as start:
             root = Path(start.enter_context(TemporaryDirectory()))
-            self.desk = start.enter_context(run_server(make_desk_handler(root / 'desk.sqlite3')))
+            self.desk_db = root / 'desk.sqlite3'
+            self.desk_stack = ExitStack()
+            start.callback(lambda: self.desk_stack.close())
+            self.desk = self.desk_stack.enter_context(run_server(make_desk_handler(self.desk_db)))
             self.link = DeskLink(self.desk)
             self.relay = start.enter_context(run_server(self.link.handler()))
             self.station_db = root / 'station.sqlite3'
@@ -185,6 +188,12 @@ class Workday:
     def restart_station(self):
         self.station_server.close()
         self.station = self.station_server.enter_context(run_server(make_station_handler(self.station_db, self.relay)))
+
+    def restart_desk(self):
+        self.desk_stack.close()
+        self.desk_stack = ExitStack()
+        self.desk = self.desk_stack.enter_context(run_server(make_desk_handler(self.desk_db)))
+        self.link.desk = self.desk
 
     def api(self, path, *, query=None, body=None, status=200):
         return expect(status, request(self.desk, path, query=query, body=body, want_json=True))

@@ -20,6 +20,17 @@ def integer(value, name):
     return value
 
 
+def parse_temporary(value):
+    """JSON 布尔与表单 ``temporary=true`` 都表示临时稿标记。"""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.strip().lower() in ('1', 'true', 'yes', 'on')
+    return bool(value)
+
+
 @dataclass(frozen=True)
 class Draft:
     class_id: str
@@ -27,6 +38,8 @@ class Draft:
     positions: dict
     source: str
     edition: int = 0
+    temporary: bool = False
+    retired: bool = False
 
     def payload(self):
         return asdict(self)
@@ -38,4 +51,5 @@ def parse_draft(fields, *, source='带班发行'):
         value = fields.get(color)
         positions[color] = None if value is None or value == '' else integer(value, color)
     return Draft(label(fields.get('class_id'), '班次'),
-                 label(fields.get('revision_id'), '稿号'), positions, source)
+                 label(fields.get('revision_id'), '稿号'), positions, source,
+                 temporary=parse_temporary(fields.get('temporary')))

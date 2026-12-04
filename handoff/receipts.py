@@ -53,6 +53,12 @@ def latest_receipt_number(db, class_id, sheet_id):
                       (class_id, sheet_id)).fetchone()[0]
 
 
+def class_has_receipt(db, class_id):
+    """本班是否已经受理过任意回交批（退档的前置限制）。"""
+    return db.execute('SELECT 1 FROM receipts WHERE class_id=? LIMIT 1',
+                      (class_id,)).fetchone() is not None
+
+
 def accepted_operations(db, issue_id):
     rows = db.execute('SELECT request FROM receipts WHERE issue_id=? ORDER BY number', (issue_id,))
     return {operation['seq']: operation for (request,) in rows

@@ -31,8 +31,9 @@ python3 -B -m bench.web --db station.sqlite3 --port 8766 --desk http://127.0.0.1
 | --- | --- | --- |
 | 带班 | `POST /seed` | `sample` 为 `class` 或 `sparse`，返回登记纸与现行稿 |
 | 带班 | `POST /register` | `class_id`、`sheet_id`、`width`，返回原纸登记 |
-| 带班 | `POST /preview`、`POST /publish` | `class_id`、`revision_id`、`red`、`blue`，返回候选或已发行稿及差值 |
-| 带班 | `GET /current`、`GET /revision` | 班次，历史查询再传 `revision_id` |
+| 带班 | `POST /preview`、`POST /publish` | `class_id`、`revision_id`、`red`、`blue`，返回候选或已发行稿及差值；试校首稿另带 `temporary: true`（JSON 布尔或表单 `temporary=true`） |
+| 带班 | `POST /retire` | `class_id`、`revision_id`；成功 200 返回 `{class_id, revision_id, status:"retired"}`。临时稿仍是现行稿、目标不是临时稿或本班已受理回交时 409，未知稿号 404 |
+| 带班 | `GET /current`、`GET /revision` | 班次，历史查询再传 `revision_id`；已退档临时稿的 `/revision` 返回 409 并说明已退档，从未发行仍为 404 |
 | 带班 | `POST /issue`、`GET /issue` | 领取传班次、纸号和纸宽，查原领取资料传班次和 `issue_id`，可用 `sheet_id` 核对原纸 |
 | 工位 | `POST /issue` | 传班次、纸号和纸宽，领取并保存材料 |
 | 工位 | `GET /view` | `class_id`、`issue_id`，可选 `side` 为 `front` 或 `back` |
@@ -46,6 +47,14 @@ python3 -B -m bench.web --db station.sqlite3 --port 8766 --desk http://127.0.0.1
 
 无对应领取、原纸或签样时返回 404。输入或业务依据不相容返回 400。签样待齐备返回 409 并列出缺色。工位访问不到带班台时返回 503 并保留待交材料。签样和回交各自读取事务中的一致现行稿。系统处理一个工位独立核对一张试纸的工作流。
 
+## 独立试校班与临时稿退档
+
+试校从空白班次登记原纸，以一份临时稿作为首稿（`samples/trial.json` 给出 `trial` 班的两张 40 mm 纸、`trial-1` 临时稿红 8/蓝 12 与替换常规稿 `r2` 红 10/蓝 15）。临时稿只供工位逐色固定，一个试校班只能发行一份临时稿；换到常规稿后沿用普通的逐色办理和签样。临时稿缺位的色不能固定，正面纸坐标仍包含 0 与纸宽两个纸边。
+
+退档只在「替换常规稿已发、临时稿不再是现行稿、本班尚未受理任何回交批」时允许。退档是持久标记：重开带班台后，`GET /revision` 查该稿与该稿名下旧领件的 `GET /issue` 都返回 409 并说明已退档，网页和 JSON 均不再提供整稿或原领件内容；按稿号查询可区分已退档（409）与从未发行（404）。退档后仍可 `POST /issue` 领取现行常规稿，工位已领到的本地材料与待交批继续可用。
+
+试校批回交仍走原 `/handoff` 有序操作，只带实际采用的色版依据。带班台核对原纸、领取号、班次、稿次、色版和实位；串纸、串领、串色或改动落点（含把另一张纸的同值蓝版依据换入本纸批）整批返回 409，不添原执、不改正式结果；同号同参仍按原格式复领首执，同号改参在试校班同样返回 409。某色合格入账后只显示该纸该色的正式事实，其它领取不能因此获得该色首交资格。演练的完整断言见 `tests/test_trial.py`（`python3 -B -m unittest tests.test_trial -v`），按 `TRIAL.md`《班次演练》覆盖断联待交、退档、跨纸 409、丢包复领、双库重开、刷新补办红版与签样回读。
+
 ## 完整回归与演示
 
 ```sh
@@ -53,4 +62,4 @@ python3 -B check_project.py
 python3 -B -m tests.support
 ```
 
-完整回归由项目验收入口发现 `tests` 包中的原 unittest。测试使用临时 SQLite 文件和实际环回 HTTP 请求，跟随工位 HTML 表单办理。演示读取普通班次和工作日样例，切断工位到带班台的连接，办理两张试纸后再改稿、回交、签样并按号取件。演示断言实测结果后输出结构化校样记录。缺色样例可在带班台独立载入，红版留空，后续可发行带合法 0 mm 的稿并重新签样。
+完整回归由项目验收入口发现 `tests` 包中的原 unittest（含 `tests/test_trial.py` 的试校临时稿退档演练）。测试使用临时 SQLite 文件和实际环回 HTTP 请求，跟随工位 HTML 表单办理。演示读取普通班次和工作日样例，切断工位到带班台的连接，办理两张试纸后再改稿、回交、签样并按号取件。演示断言实测结果后输出结构化校样记录。缺色样例可在带班台独立载入，红版留空，后续可发行带合法 0 mm 的稿并重新签样。
